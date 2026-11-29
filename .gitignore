@@ -1,0 +1,49 @@
+# ============================================================
+# STRICT DATA-GOVERNANCE EXCLUSIONS (NO RESTRICTED / CEN DATA)
+# ============================================================
+# Block any WCO CEN raw, cleaned, processed, aggregated, matched,
+# or gap/coverage files from ever being tracked or committed.
+*cen*
+*CEN*
+*Cen*
+*wco*
+*WCO*
+*matched*
+*MATCHED*
+*cov_*
+*coverage*
+*gap_*
+*reporting_gap*
+*stats.json
+*report_tables.json
+
+# Block binary data dumps, workbooks, pickles, databases, and drafts
+*.pkl
+*.pickle
+*.parquet
+*.feather
+*.xlsx
+*.xls
+*.db
+*.sqlite
+*.sqlite3
+*.docx
+*.pdf
+
+# Block local build scripts containing local machine paths
+scripts/
+
+# Block secrets, environment files, and local tooling artifacts
+.env
+.env.*
+*.key
+*.pem
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+.wrangler/
+.vscode/
+.idea/

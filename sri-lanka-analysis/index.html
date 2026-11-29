@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sri Lanka OSINT Case Analysis (2016–2026)</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <span class="brand-mark">RDIPP</span>
+        <span>Open-Source Drug Intelligence Portal</span>
+      </a>
+      <nav class="nav">
+        <a href="../">Source Register (1,677)</a>
+        <a href="../seizure-register/">Seizure Register</a>
+        <a class="active" href="./">Sri Lanka OSINT</a>
+        <a class="ext" href="https://world-drug-prices.elegantsolutions.workers.dev" target="_blank" rel="noopener">Drug Prices Atlas ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero-banner">
+    <div class="hero-banner-inner">
+      <div class="hero-eyebrow">Visualisation 3 · 100% Open-Source (OSINT Only)</div>
+      <h1>Sri Lanka OSINT Case Analysis (2016–2026)</h1>
+      <p>
+        Interactive exploration of publicly reported Sri Lanka drug seizures by <strong>year</strong>,
+        <strong>drug</strong>, <strong>agency</strong> and <strong>cross-border partner</strong> — covering
+        <strong>422 domestic detections</strong> and <strong>104 foreign Sri Lanka-linked detections</strong>,
+        each linked to its original public report.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-hero" href="../data/sri_lanka_osint_domestic.csv" download>Download Domestic CSV (422)</a>
+        <a class="btn btn-ghost" href="../data/sri_lanka_osint_foreign_linked.csv" download>Download Foreign-Linked CSV (104)</a>
+        <a class="btn btn-ghost" href="../">← Back to Portal Hub</a>
+      </div>
+    </div>
+  </section>
+
+  <main class="container container-overlap">
+    <section class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Domestic OSINT Cases</div><div class="kpi-value" id="k-dom">—</div><div class="kpi-sub">Public detections in Sri Lanka</div></div>
+      <div class="kpi"><div class="kpi-label">Domestic Seized Weight</div><div class="kpi-value" id="k-kg">—</div><div class="kpi-sub">Total reported kilograms</div></div>
+      <div class="kpi"><div class="kpi-label">Foreign SL-Linked Cases</div><div class="kpi-value" id="k-fg">—</div><div class="kpi-sub">Public seizures abroad linked to SL</div></div>
+      <div class="kpi"><div class="kpi-label">Linked Countries</div><div class="kpi-value" id="k-countries">—</div><div class="kpi-sub">Foreign jurisdictions in OSINT</div></div>
+    </section>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="year">By Year</button>
+      <button class="tab" data-tab="drug">By Drug</button>
+      <button class="tab" data-tab="agency">By Agency</button>
+      <button class="tab" data-tab="foreign">Foreign SL-Linked (104)</button>
+      <button class="tab" data-tab="cases">Domestic Case Explorer (422)</button>
+    </div>
+
+    <!-- TAB 1: YEAR -->
+    <div id="panel-year">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Annual Public OSINT Drug Seizures in Sri Lanka by Agency</h2>
+            <p class="card-sub">Stacked public detections across Customs, Navy, Joint operations, PNB, STF, Police and Coast Guard.</p>
+          </div>
+          <label style="font-size:13px;font-weight:500;color:var(--slate-600);display:flex;align-items:center;gap:8px;cursor:pointer;">
+            <input type="checkbox" id="chk-2026" checked /> Include 2026
+          </label>
+        </div>
+        <div style="height:350px;"><canvas id="c-year-agency"></canvas></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Annual Public OSINT Drug Seizures by Drug Category</h2>
+            <p class="card-sub">Composition across cannabis, heroin, methamphetamine (ice), mixed heroin/ice and cocaine.</p>
+          </div>
+        </div>
+        <div style="height:330px;"><canvas id="c-year-drug"></canvas></div>
+      </section>
+    </div>
+
+    <!-- TAB 2: DRUG -->
+    <div id="panel-drug" style="display:none;">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Domestic OSINT Seizures by Drug Category (2016–2026)</h2>
+            <p class="card-sub">Switch between number of public seizure cases and total reported weight (kg).</p>
+          </div>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-sm btn-primary" id="btn-metric-cases">By Cases</button>
+            <button class="btn btn-sm" id="btn-metric-kg">By Weight (kg)</button>
+          </div>
+        </div>
+        <div style="height:340px;"><canvas id="c-drug"></canvas></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Drug Summary Table (Domestic OSINT)</h2>
+            <p class="card-sub">Case counts, cumulative kilograms and median seizure weight across public reports.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Drug Category</th>
+                <th class="num">OSINT Cases</th>
+                <th class="num">Total Weight (kg)</th>
+                <th class="num">Median Weight (kg)</th>
+              </tr>
+            </thead>
+            <tbody id="tb-drug"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 3: AGENCY -->
+    <div id="panel-agency" style="display:none;">
+      <section class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">OSINT Cases by Agency</h2>
+              <p class="card-sub">Publicly reported drug detections in Sri Lanka</p>
+            </div>
+          </div>
+          <div style="height:320px;"><canvas id="c-agency-cases"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Total Seized Weight (kg) by Agency</h2>
+              <p class="card-sub">Maritime Navy and Joint operations account for the largest reported hauls</p>
+            </div>
+          </div>
+          <div style="height:320px;"><canvas id="c-agency-kg"></canvas></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Agency Operational Profile</h2>
+            <p class="card-sub">Cases, total kilograms, median weight, and operational setting from open-source reports.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Agency</th>
+                <th class="num">Cases</th>
+                <th class="num">Total kg</th>
+                <th class="num">Median kg</th>
+                <th class="num">High Seas / Maritime</th>
+                <th class="num">Airport</th>
+                <th class="num">Port / Mail</th>
+                <th class="num">Inland</th>
+              </tr>
+            </thead>
+            <tbody id="tb-agency"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 4: FOREIGN SL-LINKED -->
+    <div id="panel-foreign" style="display:none;">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Foreign Public Seizures Linked to Sri Lanka by Country &amp; Role</h2>
+            <p class="card-sub">104 public open-source detections outside Sri Lanka naming Sri Lanka as inbound, outbound, or transit.</p>
+          </div>
+        </div>
+        <div style="height:320px;"><canvas id="c-foreign"></canvas></div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Foreign Sri Lanka-Linked OSINT Records (104 Cases)</h2>
+            <p class="card-sub">Filter by reporting country, Sri Lanka role or drug category.</p>
+          </div>
+        </div>
+        <div class="filters">
+          <div class="field">
+            <label for="fg-country">Reporting Country</label>
+            <select id="fg-country"><option value="">All countries</option></select>
+          </div>
+          <div class="field">
+            <label for="fg-role">Sri Lanka Role</label>
+            <select id="fg-role"><option value="">All roles</option></select>
+          </div>
+          <div class="field">
+            <label for="fg-drug">Drug</label>
+            <select id="fg-drug"><option value="">All drugs</option></select>
+          </div>
+          <button class="btn" id="fg-reset">Reset</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Reporting Country</th>
+                <th>Sri Lanka Role</th>
+                <th>Drug</th>
+                <th class="num">Weight (kg)</th>
+                <th>Agency</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody id="tb-foreign"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- TAB 5: DOMESTIC CASE EXPLORER -->
+    <div id="panel-cases" style="display:none;">
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Domestic Sri Lanka OSINT Seizure Records (422 Cases)</h2>
+            <p class="card-sub">Filter by year, drug, agency or search keyword. Click any source badge to read the public article.</p>
+          </div>
+          <button class="btn btn-sm btn-primary" id="btn-export-sl">Export Filtered CSV</button>
+        </div>
+
+        <div class="filters">
+          <div class="field" style="max-width:130px;">
+            <label for="sl-year">Year</label>
+            <select id="sl-year"><option value="">All years</option></select>
+          </div>
+          <div class="field">
+            <label for="sl-drug">Drug</label>
+            <select id="sl-drug"><option value="">All drugs</option></select>
+          </div>
+          <div class="field">
+            <label for="sl-agency">Agency</label>
+            <select id="sl-agency"><option value="">All agencies</option></select>
+          </div>
+          <div class="field" style="flex:1.5 1 190px;">
+            <label for="sl-search">Search</label>
+            <input id="sl-search" type="search" placeholder="e.g. Navy, airport, vessel..." />
+          </div>
+          <button class="btn" id="sl-reset">Reset</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Drug</th>
+                <th class="num">Weight (kg)</th>
+                <th>Agency</th>
+                <th>Location Type</th>
+                <th>Conveyance</th>
+                <th>Direction</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody id="tb-cases"></tbody>
+          </table>
+        </div>
+        <div class="pager">
+          <div id="sl-pager-info">—</div>
+          <div class="pager-btns">
+            <button class="btn btn-sm" id="sl-prev">← Previous</button>
+            <span id="sl-page-num" style="font-weight:600;color:var(--slate-700);">Page 1</span>
+            <button class="btn btn-sm" id="sl-next">Next →</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <span>RDIPP Sri Lanka OSINT Case Analysis · 100% Open-Source Dataset</span>
+      <span>Compiled exclusively from publicly available press releases and open-source news reports (2013–2026).</span>
+    </footer>
+  </main>
+
+  <script>
+    Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
+    Chart.defaults.color = '#475569';
+
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    const fmt = (v, d = 1) => v == null || v === '' || Number.isNaN(Number(v)) ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: d });
+
+    let DATA = null;
+    let charts = {};
+    let drugMetric = 'cases';
+    let slFiltered = [];
+    let slPage = 1;
+    const SL_PAGE_SIZE = 40;
+
+    function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+    function renderYearTab() {
+      const inc26 = document.getElementById('chk-2026').checked;
+      const agRows = DATA.year_agency.filter(r => r.year >= 2016 && (inc26 || r.year <= 2025));
+      const agPalette = { Customs: '#0f4c5c', Navy: '#0284c7', Joint: '#6366f1', PNB: '#059669', STF: '#d97706', Police: '#e11d48', 'Coast Guard': '#06b6d4', Other: '#94a3b8', Unknown: '#cbd5e1' };
+      destroyChart('year-agency');
+      charts['year-agency'] = new Chart(document.getElementById('c-year-agency'), {
+        type: 'bar',
+        data: {
+          labels: agRows.map(r => r.year),
+          datasets: Object.keys(agPalette).map(k => ({
+            label: k, data: agRows.map(r => r[k] || 0), backgroundColor: agPalette[k], borderRadius: 2
+          }))
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 11, padding: 14 } } },
+          scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, grid: { color: '#f1f5f9' }, title: { display: true, text: 'OSINT Cases' } } }
+        }
+      });
+
+      const dRows = DATA.year_drug.filter(r => r.year >= 2016 && (inc26 || r.year <= 2025));
+      const dPalette = {
+        'Cannabis (herbal)': '#059669',
+        'Heroin': '#e11d48',
+        'Methamphetamine/ATS': '#d97706',
+        'Mixed heroin/ice': '#6366f1',
+        'Cocaine': '#0284c7',
+        'Hashish': '#0f4c5c',
+        'MDMA/ecstasy': '#ec4899',
+        'Other/unspecified': '#94a3b8',
+      };
+      destroyChart('year-drug');
+      charts['year-drug'] = new Chart(document.getElementById('c-year-drug'), {
+        type: 'bar',
+        data: {
+          labels: dRows.map(r => r.year),
+          datasets: Object.keys(dPalette).map(k => ({
+            label: k, data: dRows.map(r => r[k] || 0), backgroundColor: dPalette[k], borderRadius: 2
+          }))
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { boxWidth: 11, padding: 14 } } },
+          scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, grid: { color: '#f1f5f9' }, title: { display: true, text: 'OSINT Cases' } } }
+        }
+      });
+    }
+
+    function renderDrugTab() {
+      const rows = DATA.drug_summary;
+      const isCases = drugMetric === 'cases';
+      const sorted = [...rows].sort((a, b) => (isCases ? b.cases - a.cases : b.kg - a.kg));
+      destroyChart('drug');
+      charts.drug = new Chart(document.getElementById('c-drug'), {
+        type: 'bar',
+        data: {
+          labels: sorted.map(r => r.drug),
+          datasets: [{
+            label: isCases ? 'OSINT Cases' : 'Total Seized Weight (kg)',
+            data: sorted.map(r => isCases ? r.cases : r.kg),
+            backgroundColor: isCases ? '#0f4c5c' : '#d97706',
+            borderRadius: 5,
+          }]
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, grid: { color: '#f1f5f9' }, title: { display: true, text: isCases ? 'Public OSINT Cases' : 'Kilograms' } }, y: { grid: { display: false } } }
+        }
+      });
+
+      document.getElementById('tb-drug').innerHTML = rows.map(r => `<tr>
+        <td><strong>${esc(r.drug)}</strong></td>
+        <td class="num">${fmt(r.cases, 0)}</td>
+        <td class="num">${fmt(r.kg, 1)}</td>
+        <td class="num">${fmt(r.median_kg, 2)}</td>
+      </tr>`).join('');
+    }
+
+    function renderAgencyTab() {
+      const byCases = [...DATA.agency_summary].sort((a, b) => b.cases - a.cases);
+      destroyChart('agency-cases');
+      charts['agency-cases'] = new Chart(document.getElementById('c-agency-cases'), {
+        type: 'bar',
+        data: {
+          labels: byCases.map(r => r.agency),
+          datasets: [{ label: 'Cases', data: byCases.map(r => r.cases), backgroundColor: '#0f4c5c', borderRadius: 5 }]
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, grid: { color: '#f1f5f9' } }, y: { grid: { display: false } } }
+        }
+      });
+
+      const byKg = [...DATA.agency_summary].sort((a, b) => b.kg - a.kg);
+      destroyChart('agency-kg');
+      charts['agency-kg'] = new Chart(document.getElementById('c-agency-kg'), {
+        type: 'bar',
+        data: {
+          labels: byKg.map(r => r.agency),
+          datasets: [{ label: 'Weight (kg)', data: byKg.map(r => r.kg), backgroundColor: '#d97706', borderRadius: 5 }]
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { beginAtZero: true, grid: { color: '#f1f5f9' } }, y: { grid: { display: false } } }
+        }
+      });
+
+      document.getElementById('tb-agency').innerHTML = byCases.map(r => `<tr>
+        <td><strong>${esc(r.agency)}</strong></td>
+        <td class="num">${fmt(r.cases, 0)}</td>
+        <td class="num">${fmt(r.kg, 1)}</td>
+        <td class="num">${fmt(r.median_kg, 2)}</td>
+        <td class="num">${fmt(r.high_seas, 0)}</td>
+        <td class="num">${fmt(r.airport, 0)}</td>
+        <td class="num">${fmt(r.seaport_mail, 0)}</td>
+        <td class="num">${fmt(r.inland, 0)}</td>
+      </tr>`).join('');
+    }
+
+    function renderForeignTab() {
+      const top = DATA.foreign_by_country.slice(0, 12);
+      destroyChart('foreign');
+      charts.foreign = new Chart(document.getElementById('c-foreign'), {
+        type: 'bar',
+        data: {
+          labels: top.map(r => r.country),
+          datasets: [
+            { label: 'Inbound to Sri Lanka', data: top.map(r => r.inbound), backgroundColor: '#0f4c5c' },
+            { label: 'Outbound from Sri Lanka', data: top.map(r => r.outbound), backgroundColor: '#d97706' },
+            { label: 'Transit via Sri Lanka', data: top.map(r => r.transit), backgroundColor: '#6366f1' },
+            { label: 'Other link', data: top.map(r => r.other), backgroundColor: '#94a3b8' },
+          ]
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } },
+          scales: { x: { stacked: true, beginAtZero: true, grid: { color: '#f1f5f9' } }, y: { stacked: true, grid: { display: false } } }
+        }
+      });
+      renderForeignTable();
+    }
+
+    function renderForeignTable() {
+      const c = document.getElementById('fg-country').value;
+      const role = document.getElementById('fg-role').value;
+      const d = document.getElementById('fg-drug').value;
+      const rows = DATA.foreign_cases.filter(r =>
+        (!c || r.country === c) && (!role || r.role === role) && (!d || r.drug === d)
+      );
+      document.getElementById('tb-foreign').innerHTML = rows.map(r => {
+        const link = r.url && r.url.startsWith('http') ? `<a class="ext-link" href="${esc(r.url)}" target="_blank" rel="noopener">Article ↗</a>` : '—';
+        return `<tr>
+          <td class="mono" style="white-space:nowrap;font-size:12px;color:var(--slate-500);">${esc(r.date || r.year)}</td>
+          <td><strong>${esc(r.country)}</strong></td>
+          <td><span class="pill pill-accent">${esc(r.role)}</span></td>
+          <td>${esc(r.drug)}</td>
+          <td class="num">${r.kg != null ? fmt(r.kg, 2) : '—'}</td>
+          <td>${esc(r.agency)}</td>
+          <td style="white-space:nowrap;">${link}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--slate-500);">No matching records.</td></tr>';
+    }
+
+    function applyCaseFilters() {
+      const y = document.getElementById('sl-year').value;
+      const d = document.getElementById('sl-drug').value;
+      const a = document.getElementById('sl-agency').value;
+      const q = document.getElementById('sl-search').value.trim().toLowerCase();
+
+      slFiltered = DATA.domestic_cases.filter(r => {
+        if (y && String(r.year) !== y) return false;
+        if (d && r.drug !== d) return false;
+        if (a && r.agency !== a) return false;
+        if (q) {
+          const hay = `${r.ref} ${r.drug} ${r.agency} ${r.location_type} ${r.conveyance} ${r.direction}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+      slPage = 1;
+      renderCasesTable();
+    }
+
+    function renderCasesTable() {
+      const totalPages = Math.max(1, Math.ceil(slFiltered.length / SL_PAGE_SIZE));
+      slPage = Math.min(slPage, totalPages);
+      const start = (slPage - 1) * SL_PAGE_SIZE;
+      const slice = slFiltered.slice(start, start + SL_PAGE_SIZE);
+
+      document.getElementById('tb-cases').innerHTML = slice.map(r => {
+        const link = r.url && r.url.startsWith('http') ? `<a class="ext-link" href="${esc(r.url)}" target="_blank" rel="noopener">Article ↗</a>` : '—';
+        return `<tr>
+          <td class="mono" style="white-space:nowrap;font-size:12px;color:var(--slate-500);">${esc(r.date || r.year)}</td>
+          <td><strong>${esc(r.drug)}</strong></td>
+          <td class="num" style="font-weight:600;">${r.kg != null ? fmt(r.kg, 2) : '—'}</td>
+          <td><span class="pill">${esc(r.agency)}</span></td>
+          <td>${esc(r.location_type || '—')}</td>
+          <td>${esc(r.conveyance || '—')}</td>
+          <td>${esc(r.direction || '—')}</td>
+          <td style="white-space:nowrap;">${link}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--slate-500);">No matching records.</td></tr>';
+
+      document.getElementById('sl-pager-info').textContent = `Showing ${slFiltered.length ? start + 1 : 0}–${Math.min(start + SL_PAGE_SIZE, slFiltered.length)} of ${slFiltered.length.toLocaleString()} public OSINT cases`;
+      document.getElementById('sl-page-num').textContent = `Page ${slPage} of ${totalPages}`;
+      document.getElementById('sl-prev').disabled = slPage <= 1;
+      document.getElementById('sl-next').disabled = slPage >= totalPages;
+    }
+
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const t = btn.dataset.tab;
+        ['year', 'drug', 'agency', 'foreign', 'cases'].forEach(p => {
+          document.getElementById(`panel-${p}`).style.display = (p === t) ? 'block' : 'none';
+        });
+        if (t === 'year') renderYearTab();
+        if (t === 'drug') renderDrugTab();
+        if (t === 'agency') renderAgencyTab();
+        if (t === 'foreign') renderForeignTab();
+        if (t === 'cases') renderCasesTable();
+      });
+    });
+
+    document.getElementById('chk-2026').addEventListener('change', renderYearTab);
+    document.getElementById('btn-metric-cases').addEventListener('click', () => {
+      drugMetric = 'cases';
+      document.getElementById('btn-metric-cases').classList.add('btn-primary');
+      document.getElementById('btn-metric-kg').classList.remove('btn-primary');
+      renderDrugTab();
+    });
+    document.getElementById('btn-metric-kg').addEventListener('click', () => {
+      drugMetric = 'kg';
+      document.getElementById('btn-metric-kg').classList.add('btn-primary');
+      document.getElementById('btn-metric-cases').classList.remove('btn-primary');
+      renderDrugTab();
+    });
+
+    ['fg-country', 'fg-role', 'fg-drug'].forEach(id => document.getElementById(id).addEventListener('change', renderForeignTable));
+    document.getElementById('fg-reset').addEventListener('click', () => {
+      ['fg-country', 'fg-role', 'fg-drug'].forEach(id => document.getElementById(id).value = '');
+      renderForeignTable();
+    });
+
+    ['sl-year', 'sl-drug', 'sl-agency'].forEach(id => document.getElementById(id).addEventListener('change', applyCaseFilters));
+    document.getElementById('sl-search').addEventListener('input', applyCaseFilters);
+    document.getElementById('sl-reset').addEventListener('click', () => {
+      ['sl-year', 'sl-drug', 'sl-agency', 'sl-search'].forEach(id => document.getElementById(id).value = '');
+      applyCaseFilters();
+    });
+    document.getElementById('sl-prev').addEventListener('click', () => { if (slPage > 1) { slPage--; renderCasesTable(); } });
+    document.getElementById('sl-next').addEventListener('click', () => { slPage++; renderCasesTable(); });
+    document.getElementById('btn-export-sl').addEventListener('click', () => {
+      const header = ['Reference','Date','Year','Drug','Weight_kg','Agency','Location_Type','Conveyance','Direction','Source_URL'];
+      const lines = [header.join(',')];
+      for (const r of slFiltered) lines.push([r.ref, r.date, r.year, r.drug, r.kg ?? '', r.agency, r.location_type, r.conveyance, r.direction, r.url].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'sri_lanka_osint_domestic_filtered.csv';
+      a.click();
+    });
+
+    fetch('../data/sri_lanka_osint.json')
+      .then(r => r.json())
+      .then(d => {
+        DATA = d;
+        document.getElementById('k-dom').textContent = d.kpis.domestic_total.toLocaleString();
+        document.getElementById('k-kg').textContent = d.kpis.domestic_total_kg.toLocaleString(undefined, { maximumFractionDigits: 0 }) + ' kg';
+        document.getElementById('k-fg').textContent = d.kpis.foreign_total.toLocaleString();
+        document.getElementById('k-countries').textContent = d.kpis.foreign_countries.toLocaleString();
+
+        const fill = (id, vals) => {
+          const sel = document.getElementById(id);
+          [...new Set(vals)].filter(Boolean).forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v; opt.textContent = v; sel.appendChild(opt);
+          });
+        };
+        fill('sl-year', [...new Set(d.domestic_cases.map(r => r.year))].sort((a, b) => b - a).map(String));
+        fill('sl-drug', d.domestic_cases.map(r => r.drug).sort());
+        fill('sl-agency', d.domestic_cases.map(r => r.agency).sort());
+        fill('fg-country', d.foreign_cases.map(r => r.country).sort());
+        fill('fg-role', d.foreign_cases.map(r => r.role).sort());
+        fill('fg-drug', d.foreign_cases.map(r => r.drug).sort());
+
+        slFiltered = d.domestic_cases;
+        renderYearTab();
+      });
+  </script>
+</body>
+</html>

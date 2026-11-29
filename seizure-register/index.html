@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OSINT Seizure Register — Interactive Map &amp; Table</title>
+  <link rel="stylesheet" href="../assets/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="../">
+        <span class="brand-mark">RDIPP</span>
+        <span>Open-Source Drug Intelligence Portal</span>
+      </a>
+      <nav class="nav">
+        <a href="../">Source Register (1,677)</a>
+        <a class="active" href="./">Seizure Register</a>
+        <a href="../sri-lanka-analysis/">Sri Lanka OSINT</a>
+        <a class="ext" href="https://world-drug-prices.elegantsolutions.workers.dev" target="_blank" rel="noopener">Drug Prices Atlas ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero-banner">
+    <div class="hero-banner-inner">
+      <div class="hero-eyebrow">Visualisation 2 · 100% Open-Source Seizure Register</div>
+      <h1>Global OSINT Seizure Register — Map &amp; Table</h1>
+      <p>
+        Explore all <strong>20,066 traceable public seizure records</strong> (including <strong>12,142 drug seizures</strong>)
+        extracted from 1,677 public sources worldwide. Click any country on the map or use the quick filters below, and follow
+        the direct link to every original source article.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-hero" href="#seizure-table">Jump to Seizure Table ↓</a>
+        <a class="btn btn-ghost" href="../data/osint_seizure_register.csv" download>Download Full CSV (20,066 rows)</a>
+        <a class="btn btn-ghost" href="../">← Back to Portal Hub</a>
+      </div>
+    </div>
+  </section>
+
+  <main class="container container-overlap">
+    <section class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Filtered Records</div><div class="kpi-value" id="k-total">—</div><div class="kpi-sub">Matching active filters</div></div>
+      <div class="kpi"><div class="kpi-label">Drug Seizures</div><div class="kpi-value" id="k-drugs">—</div><div class="kpi-sub">Within current selection</div></div>
+      <div class="kpi"><div class="kpi-label">Reporting Countries</div><div class="kpi-value" id="k-countries">—</div><div class="kpi-sub">Jurisdictions represented</div></div>
+      <div class="kpi"><div class="kpi-label">Agency Types</div><div class="kpi-value" id="k-agencies">—</div><div class="kpi-sub">Enforcement categories</div></div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Global Map of Public Seizure Records</h2>
+          <p class="card-sub">Click any country to filter the entire dashboard and table. Hover to inspect counts.</p>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span id="map-active-chip" class="pill pill-accent" style="display:none;"></span>
+          <button class="btn btn-sm" id="btn-clear-country" style="display:none;">Clear country</button>
+        </div>
+      </div>
+
+      <div class="chip-row" id="quick-chips">
+        <span class="chip-label">Quick Filter:</span>
+        <button class="chip active" data-preset="drugs">Drugs Only (12,142)</button>
+        <button class="chip" data-preset="all">All Commodities (20,066)</button>
+        <button class="chip" data-preset="sl">Sri Lanka</button>
+        <button class="chip" data-preset="cocaine">Cocaine</button>
+        <button class="chip" data-preset="meth">Methamphetamine / ATS</button>
+        <button class="chip" data-preset="heroin">Heroin</button>
+        <button class="chip" data-preset="cannabis">Cannabis</button>
+        <button class="chip" data-preset="customs">Customs</button>
+        <button class="chip" data-preset="navy">Navy</button>
+      </div>
+
+      <div class="map-wrap">
+        <svg id="world-map" viewBox="0 0 960 440" style="width:100%;height:auto;display:block;"></svg>
+      </div>
+      <div class="map-legend" id="map-legend"></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Top Reporting Countries</h2>
+            <p class="card-sub">Click any country row to filter the register</p>
+          </div>
+        </div>
+        <div id="chart-countries"></div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Top Drugs &amp; Agencies</h2>
+            <p class="card-sub">Breakdown within active selection</p>
+          </div>
+        </div>
+        <div id="chart-drugs" style="margin-bottom:20px;"></div>
+        <div style="border-top:1px solid var(--slate-200);padding-top:16px;" id="chart-agencies"></div>
+      </div>
+    </section>
+
+    <section class="card" id="seizure-table">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Seizure Records Table</h2>
+          <p class="card-sub">Filter by country, drug, agency, year or keyword. Every row links directly to its public source article.</p>
+        </div>
+        <button class="btn btn-sm btn-primary" id="btn-export">Export Filtered CSV</button>
+      </div>
+
+      <div class="filters">
+        <div class="field">
+          <label for="f-scope">Commodity Scope</label>
+          <select id="f-scope">
+            <option value="Drugs" selected>Drugs only (12,142)</option>
+            <option value="">All commodities (20,066)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-country">Country</label>
+          <select id="f-country"><option value="">All countries</option></select>
+        </div>
+        <div class="field">
+          <label for="f-drug">Drug Category</label>
+          <select id="f-drug"><option value="">All drug categories</option></select>
+        </div>
+        <div class="field">
+          <label for="f-agency">Agency</label>
+          <select id="f-agency"><option value="">All agencies</option></select>
+        </div>
+        <div class="field" style="max-width:130px;">
+          <label for="f-year">Year</label>
+          <select id="f-year"><option value="">All years</option></select>
+        </div>
+        <div class="field" style="flex:2 1 210px;">
+          <label for="f-search">Search Headline / Location / Ref</label>
+          <input id="f-search" type="search" placeholder="e.g. Colombo, cocaine, trawler..." />
+        </div>
+        <button class="btn" id="btn-reset">Reset</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Country</th>
+              <th>Drug / Commodity</th>
+              <th>Quantity</th>
+              <th>Agency</th>
+              <th>Location</th>
+              <th>Article Headline</th>
+              <th>Source</th>
+            </tr>
+          </thead>
+          <tbody id="tbody">
+            <tr><td colspan="8" style="text-align:center;padding:32px;color:var(--slate-500);">Loading 20,066 public seizure records…</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pager">
+        <div id="pager-info">—</div>
+        <div class="pager-btns">
+          <button class="btn btn-sm" id="btn-prev">← Previous</button>
+          <span id="page-num" style="font-weight:600;color:var(--slate-700);">Page 1</span>
+          <button class="btn btn-sm" id="btn-next">Next →</button>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <span>RDIPP OSINT Seizure Register · Annex D.1 Companion Visualisation</span>
+      <span>100% Open-Source Dataset · Every record linked to its original public report.</span>
+    </footer>
+  </main>
+
+  <div class="map-tooltip" id="tooltip"></div>
+
+  <script>
+    const PAGE_SIZE = 50;
+    let L = null;
+    let allRows = [];
+    let filtered = [];
+    let page = 1;
+    let worldGeo = null;
+    let drugsIdx = -1;
+
+    // [0 ref, 1 date, 2 year, 3 countryIdx, 4 commodityIdx, 5 drugIdx, 6 agencyIdx, 7 qty, 8 unitIdx, 9 locIdx, 10 specificLoc, 11 headline, 12 url]
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+    const NAME_ALIASES = {
+      'United States': 'United States of America',
+      'USA': 'United States of America',
+      'UK': 'United Kingdom',
+      'Russian Federation': 'Russia',
+      'South Korea': 'South Korea',
+      'Republic of Korea': 'South Korea',
+      'Korea, Republic of': 'South Korea',
+      'Iran (Islamic Republic of)': 'Iran',
+      'Viet Nam': 'Vietnam',
+      'United Republic of Tanzania': 'Tanzania',
+      'Czech Republic': 'Czechia',
+      'DR Congo': 'Dem. Rep. Congo',
+      'Democratic Republic of the Congo': 'Dem. Rep. Congo',
+      'Republic of the Congo': 'Congo',
+      'Ivory Coast': "Côte d'Ivoire",
+      "Cote d'Ivoire": "Côte d'Ivoire",
+      'Bosnia and Herzegovina': 'Bosnia and Herz.',
+      'Dominican Republic': 'Dominican Rep.',
+      'Central African Republic': 'Central African Rep.',
+      'South Sudan': 'S. Sudan',
+      'Equatorial Guinea': 'Eq. Guinea',
+      'Syrian Arab Republic': 'Syria',
+      "Lao People's Democratic Republic": 'Laos',
+      'Republic of Moldova': 'Moldova',
+      'North Macedonia': 'Macedonia',
+      'Eswatini': 'eSwatini',
+      'Turkiye': 'Turkey',
+      'Türkiye': 'Turkey',
+    };
+    const normGeoName = c => NAME_ALIASES[c] || c;
+
+    function colorForCount(n) {
+      if (!n) return '#e2e8f0';
+      if (n < 10) return '#cffafe';
+      if (n < 50) return '#67e8f9';
+      if (n < 150) return '#06b6d4';
+      if (n < 500) return '#0e7490';
+      return '#0f4c5c';
+    }
+
+    function renderLegend() {
+      const bins = [['None', '#e2e8f0'], ['1–9', '#cffafe'], ['10–49', '#67e8f9'], ['50–149', '#06b6d4'], ['150–499', '#0e7490'], ['500+', '#0f4c5c']];
+      document.getElementById('map-legend').innerHTML = '<strong>Records per country:</strong>' +
+        bins.map(([l, c]) => `<span class="legend-item"><span class="legend-swatch" style="background:${c};"></span>${l}</span>`).join('');
+    }
+
+    function drawMap(countryCounts) {
+      if (!worldGeo) return;
+      const geoCounts = {}, geoToDs = {};
+      for (const [c, n] of Object.entries(countryCounts)) {
+        const g = normGeoName(c);
+        geoCounts[g] = (geoCounts[g] || 0) + n;
+        if (!geoToDs[g]) geoToDs[g] = c;
+      }
+      const selected = document.getElementById('f-country').value;
+      const selectedGeo = selected ? normGeoName(selected) : '';
+
+      const svg = d3.select('#world-map');
+      svg.selectAll('*').remove();
+      const projection = d3.geoNaturalEarth1().fitExtent([[12, 12], [948, 428]], worldGeo);
+      const path = d3.geoPath(projection);
+      const tip = document.getElementById('tooltip');
+
+      svg.append('g')
+        .selectAll('path')
+        .data(worldGeo.features)
+        .join('path')
+        .attr('d', path)
+        .attr('fill', d => colorForCount(geoCounts[d.properties.name] || 0))
+        .attr('stroke', d => d.properties.name === selectedGeo ? '#be123c' : '#ffffff')
+        .attr('stroke-width', d => d.properties.name === selectedGeo ? 1.8 : 0.5)
+        .style('cursor', d => (geoCounts[d.properties.name] || 0) ? 'pointer' : 'default')
+        .on('mousemove', (ev, d) => {
+          const name = d.properties.name;
+          const cnt = geoCounts[name] || 0;
+          tip.style.display = 'block';
+          tip.style.left = (ev.clientX + 14) + 'px';
+          tip.style.top = (ev.clientY - 30) + 'px';
+          tip.innerHTML = `<strong>${esc(name)}</strong> · ${cnt.toLocaleString()} record${cnt === 1 ? '' : 's'}`;
+        })
+        .on('mouseleave', () => { tip.style.display = 'none'; })
+        .on('click', (ev, d) => {
+          const dsName = geoToDs[d.properties.name];
+          if (!dsName) return;
+          const sel = document.getElementById('f-country');
+          sel.value = (sel.value === dsName) ? '' : dsName;
+          clearChips();
+          applyFilters();
+        });
+    }
+
+    function renderBars(elId, counts, limit, color, clickable = false) {
+      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, limit);
+      const max = entries.length ? entries[0][1] : 1;
+      document.getElementById(elId).innerHTML = entries.map(([k, v]) => `
+        <div class="bar-row ${clickable ? 'clickable' : ''}" ${clickable ? `onclick="selectCountry('${esc(k).replace(/'/g, "\\'")}')"` : ''}>
+          <div class="bar-label" title="${esc(k)}">${esc(k)}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${(v / max * 100).toFixed(1)}%;background:${color};"></div></div>
+          <div class="num" style="font-weight:700;color:var(--slate-900);">${v.toLocaleString()}</div>
+        </div>
+      `).join('') || '<div style="color:var(--slate-500);font-size:13px;">No records in selection.</div>';
+    }
+
+    window.selectCountry = function(c) {
+      const sel = document.getElementById('f-country');
+      sel.value = (sel.value === c) ? '' : c;
+      clearChips();
+      applyFilters();
+    };
+
+    function clearChips() {
+      document.querySelectorAll('#quick-chips .chip').forEach(c => c.classList.remove('active'));
+    }
+
+    function applyFilters() {
+      const scope = document.getElementById('f-scope').value;
+      const country = document.getElementById('f-country').value;
+      const drug = document.getElementById('f-drug').value;
+      const agency = document.getElementById('f-agency').value;
+      const year = document.getElementById('f-year').value;
+      const q = document.getElementById('f-search').value.trim().toLowerCase();
+
+      const cIdx = country ? L.countries.indexOf(country) : -1;
+      const dIdx = drug ? L.drugs.indexOf(drug) : -1;
+      const aIdx = agency ? L.agencies.indexOf(agency) : -1;
+      const yNum = year ? Number(year) : 0;
+
+      filtered = allRows.filter(r => {
+        if (scope === 'Drugs' && r[4] !== drugsIdx) return false;
+        if (cIdx !== -1 && r[3] !== cIdx) return false;
+        if (dIdx !== -1 && r[5] !== dIdx) return false;
+        if (aIdx !== -1 && r[6] !== aIdx) return false;
+        if (yNum && r[2] !== yNum) return false;
+        if (q) {
+          const hay = `${r[0]} ${r[10]} ${r[11]} ${L.countries[r[3]]} ${L.drugs[r[5]]} ${L.agencies[r[6]]}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const chip = document.getElementById('map-active-chip');
+      const clr = document.getElementById('btn-clear-country');
+      if (country) {
+        chip.textContent = `Filtered: ${country}`;
+        chip.style.display = 'inline-flex';
+        clr.style.display = 'inline-flex';
+      } else {
+        chip.style.display = 'none';
+        clr.style.display = 'none';
+      }
+
+      page = 1;
+      renderAll();
+    }
+
+    function renderAll() {
+      const byCountry = {}, byDrug = {}, byAgency = {};
+      let drugCount = 0;
+      for (const r of filtered) {
+        const c = L.countries[r[3]];
+        const d = L.drugs[r[5]];
+        const a = L.agencies[r[6]];
+        if (r[4] === drugsIdx) drugCount++;
+        byCountry[c] = (byCountry[c] || 0) + 1;
+        byDrug[d] = (byDrug[d] || 0) + 1;
+        byAgency[a] = (byAgency[a] || 0) + 1;
+      }
+
+      document.getElementById('k-total').textContent = filtered.length.toLocaleString();
+      document.getElementById('k-drugs').textContent = drugCount.toLocaleString();
+      document.getElementById('k-countries').textContent = Object.keys(byCountry).length.toLocaleString();
+      document.getElementById('k-agencies').textContent = Object.keys(byAgency).length.toLocaleString();
+
+      drawMap(byCountry);
+      renderBars('chart-countries', byCountry, 12, '#0f4c5c', true);
+      renderBars('chart-drugs', byDrug, 6, '#0e7490');
+      renderBars('chart-agencies', byAgency, 6, '#475569');
+      renderTable();
+    }
+
+    function renderTable() {
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      page = Math.min(page, totalPages);
+      const start = (page - 1) * PAGE_SIZE;
+      const slice = filtered.slice(start, start + PAGE_SIZE);
+
+      const tbody = document.getElementById('tbody');
+      if (!slice.length) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--slate-500);">No matching seizure records found.</td></tr>';
+      } else {
+        tbody.innerHTML = slice.map(r => {
+          const qty = r[7] ? `${esc(r[7])} ${esc(L.units[r[8]] || '')}` : '—';
+          const drugLabel = r[4] === drugsIdx ? L.drugs[r[5]] : L.commodities[r[4]];
+          const loc = r[10] || L.locations[r[9]] || '—';
+          const link = r[12] && r[12].startsWith('http')
+            ? `<a class="ext-link" href="${esc(r[12])}" target="_blank" rel="noopener">Article ↗</a>`
+            : '—';
+          return `<tr>
+            <td class="mono" style="white-space:nowrap;font-size:12px;color:var(--slate-500);">${esc(r[1] || r[2] || '—')}</td>
+            <td><strong>${esc(L.countries[r[3]])}</strong></td>
+            <td><span class="pill pill-accent">${esc(drugLabel)}</span></td>
+            <td style="white-space:nowrap;font-weight:600;">${qty}</td>
+            <td>${esc(L.agencies[r[6]])}</td>
+            <td style="max-width:170px;">${esc(loc)}</td>
+            <td style="max-width:300px;">${esc(r[11] || r[0])}</td>
+            <td style="white-space:nowrap;">${link}</td>
+          </tr>`;
+        }).join('');
+      }
+      document.getElementById('pager-info').textContent = `Showing ${filtered.length ? start + 1 : 0}–${Math.min(start + PAGE_SIZE, filtered.length)} of ${filtered.length.toLocaleString()} records`;
+      document.getElementById('page-num').textContent = `Page ${page} of ${totalPages}`;
+      document.getElementById('btn-prev').disabled = page <= 1;
+      document.getElementById('btn-next').disabled = page >= totalPages;
+    }
+
+    function exportCSV() {
+      const header = ['Reference','Date','Year','Country','Commodity','Drug_Category','Agency','Quantity','Unit','Location_Type','Specific_Location','Headline','Source_URL'];
+      const lines = [header.join(',')];
+      for (const r of filtered) {
+        const row = [r[0], r[1], r[2] || '', L.countries[r[3]], L.commodities[r[4]], L.drugs[r[5]], L.agencies[r[6]], r[7], L.units[r[8]], L.locations[r[9]], r[10], r[11], r[12]];
+        lines.push(row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+      }
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'osint_seizure_register_filtered.csv';
+      a.click();
+    }
+
+    renderLegend();
+
+    Promise.all([
+      fetch('../data/seizures_compact.json').then(r => r.json()),
+      fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json').then(r => r.json()).catch(() => null),
+    ]).then(([data, topo]) => {
+      L = data.lookups;
+      allRows = data.rows;
+      drugsIdx = L.commodities.indexOf('Drugs');
+      if (topo) worldGeo = topojson.feature(topo, topo.objects.countries);
+
+      const fill = (id, vals) => {
+        const sel = document.getElementById(id);
+        vals.filter(Boolean).forEach(v => {
+          const opt = document.createElement('option');
+          opt.value = v; opt.textContent = v; sel.appendChild(opt);
+        });
+      };
+      fill('f-country', L.countries);
+      fill('f-drug', L.drugs);
+      fill('f-agency', L.agencies);
+      const years = [...new Set(allRows.map(r => r[2]).filter(y => y >= 2010 && y <= 2026))].sort((a, b) => b - a);
+      fill('f-year', years.map(String));
+
+      applyFilters();
+    });
+
+    document.querySelectorAll('#quick-chips .chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        clearChips();
+        btn.classList.add('active');
+        document.getElementById('f-scope').value = 'Drugs';
+        document.getElementById('f-country').value = '';
+        document.getElementById('f-drug').value = '';
+        document.getElementById('f-agency').value = '';
+        document.getElementById('f-year').value = '';
+        document.getElementById('f-search').value = '';
+        const p = btn.dataset.preset;
+        if (p === 'all') document.getElementById('f-scope').value = '';
+        if (p === 'sl') document.getElementById('f-country').value = 'Sri Lanka';
+        if (p === 'cocaine') document.getElementById('f-drug').value = 'Cocaine';
+        if (p === 'meth') document.getElementById('f-drug').value = 'Methamphetamine/ATS';
+        if (p === 'heroin') document.getElementById('f-drug').value = 'Heroin';
+        if (p === 'cannabis') document.getElementById('f-drug').value = 'Cannabis (herbal)';
+        if (p === 'customs') document.getElementById('f-agency').value = 'Customs';
+        if (p === 'navy') document.getElementById('f-agency').value = 'Navy';
+        applyFilters();
+      });
+    });
+
+    ['f-scope', 'f-country', 'f-drug', 'f-agency', 'f-year'].forEach(id => document.getElementById(id).addEventListener('change', () => { clearChips(); applyFilters(); }));
+    document.getElementById('f-search').addEventListener('input', () => { clearChips(); applyFilters(); });
+    document.getElementById('btn-clear-country').addEventListener('click', () => { document.getElementById('f-country').value = ''; applyFilters(); });
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      document.getElementById('f-scope').value = 'Drugs';
+      document.getElementById('f-country').value = '';
+      document.getElementById('f-drug').value = '';
+      document.getElementById('f-agency').value = '';
+      document.getElementById('f-year').value = '';
+      document.getElementById('f-search').value = '';
+      clearChips();
+      document.querySelector('#quick-chips .chip[data-preset="drugs"]').classList.add('active');
+      applyFilters();
+    });
+    document.getElementById('btn-prev').addEventListener('click', () => { if (page > 1) { page--; renderTable(); } });
+    document.getElementById('btn-next').addEventListener('click', () => { page++; renderTable(); });
+    document.getElementById('btn-export').addEventListener('click', exportCSV);
+  </script>
+</body>
+</html>
