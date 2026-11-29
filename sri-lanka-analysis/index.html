@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sri Lanka OSINT Case Analysis (2016–2026)</title>
   <link rel="stylesheet" href="../assets/style.css" />
+  <script src="../assets/rdipp.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -65,7 +66,7 @@
             <h2 class="card-title">Annual Public OSINT Drug Seizures in Sri Lanka by Agency</h2>
             <p class="card-sub">Stacked public detections across Customs, Navy, Joint operations, PNB, STF, Police and Coast Guard.</p>
           </div>
-          <label style="font-size:13px;font-weight:500;color:var(--slate-600);display:flex;align-items:center;gap:8px;cursor:pointer;">
+          <label style="font-size:13px;font-weight:500;color:var(--fg-2);display:flex;align-items:center;gap:8px;cursor:pointer;">
             <input type="checkbox" id="chk-2026" checked /> Include 2026
           </label>
         </div>
@@ -277,7 +278,7 @@
           <div id="sl-pager-info">—</div>
           <div class="pager-btns">
             <button class="btn btn-sm" id="sl-prev">← Previous</button>
-            <span id="sl-page-num" style="font-weight:600;color:var(--slate-700);">Page 1</span>
+            <span id="sl-page-num" style="font-weight:600;color:var(--fg-2);">Page 1</span>
             <button class="btn btn-sm" id="sl-next">Next →</button>
           </div>
         </div>
@@ -291,70 +292,131 @@
   </main>
 
   <script>
-    Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
-    Chart.defaults.color = '#475569';
+    const T = n => RDIPP.tok(n);
+    const MONO = "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace";
 
     const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const fmt = (v, d = 1) => v == null || v === '' || Number.isNaN(Number(v)) ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: d });
+    const compact = v => Math.abs(v) >= 1000 ? (v / 1000).toLocaleString(undefined, { maximumFractionDigits: 1 }) + 'k' : v.toLocaleString();
+
+    // Entity colours stay fixed across every chart and both themes (validated slot order, CVD-checked).
+    const AGENCY_SLOTS = { Customs: '--c1', Navy: '--c2', Joint: '--c3', PNB: '--c4', STF: '--c5', Police: '--c6', 'Coast Guard': '--c7', Other: '--c-other', Unknown: '--c-unknown' };
+    const DRUG_SLOTS = {
+      'Cocaine': '--c1',
+      'Heroin': '--c2',
+      'Methamphetamine/ATS': '--c3',
+      'Cannabis (herbal)': '--c4',
+      'Hashish': '--c5',
+      'MDMA/ecstasy': '--c6',
+      'Mixed heroin/ice': '--c7',
+      'Other/unspecified': '--c-other',
+    };
+    const ROLE_SLOTS = { inbound: ['Inbound to Sri Lanka', '--c1'], outbound: ['Outbound from Sri Lanka', '--c2'], transit: ['Transit via Sri Lanka', '--c5'], other: ['Other link', '--c-other'] };
+    const slotOf = (map, k) => map[k] || '--c-other';
+    const swatch = v => `<span class="legend-swatch" style="display:inline-block;vertical-align:-1px;margin-right:7px;background:var(${v});"></span>`;
+
+    function applyChartTheme() {
+      Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
+      Chart.defaults.font.size = 11;
+      Chart.defaults.color = T('--muted-fg');
+      Chart.defaults.borderColor = T('--border');
+    }
+
+    function baseOpts({ horizontal = false, stacked = false, legend = false, valueTitle = '', fmtVal = v => fmt(v, 0) }) {
+      const valueAxis = {
+        beginAtZero: true, stacked,
+        grid: { color: T('--border'), drawTicks: false },
+        border: { display: false },
+        ticks: { padding: 8, callback: v => compact(v), font: { family: MONO, size: 10 } },
+        title: valueTitle ? { display: true, text: valueTitle, color: T('--muted-fg'), font: { size: 10, weight: '600' } } : { display: false },
+      };
+      const catAxis = {
+        stacked,
+        grid: { display: false },
+        border: { color: T('--edge') },
+        ticks: { color: T('--fg-2'), padding: 6, font: horizontal ? { size: 11 } : { family: MONO, size: 10.5 } },
+      };
+      return {
+        responsive: true, maintainAspectRatio: false,
+        animation: { duration: 350 },
+        indexAxis: horizontal ? 'y' : 'x',
+        interaction: { mode: 'index', intersect: false, axis: horizontal ? 'y' : 'x' },
+        plugins: {
+          legend: legend ? {
+            position: 'bottom', align: 'start',
+            labels: { usePointStyle: true, pointStyle: 'rectRounded', boxWidth: 8, boxHeight: 8, padding: 14, color: T('--fg-2'), font: { size: 11.5 } },
+          } : { display: false },
+          tooltip: {
+            backgroundColor: T('--fg'), titleColor: T('--bg'), bodyColor: T('--bg'), footerColor: T('--bg'),
+            padding: 10, cornerRadius: 2, caretSize: 0, boxWidth: 8, boxHeight: 8, boxPadding: 4, usePointStyle: true,
+            titleFont: { weight: '600', size: 12 }, bodyFont: { family: MONO, size: 11 }, footerFont: { weight: '600', size: 11 },
+            filter: item => Number(item.raw) > 0,
+            itemSort: (a, b) => b.raw - a.raw,
+            callbacks: {
+              label: ctx => ` ${ctx.dataset.label}  ${fmtVal(ctx.raw)}`,
+              labelPointStyle: () => ({ pointStyle: 'rectRounded', rotation: 0 }),
+              footer: stacked ? items => `Total  ${fmtVal(items.reduce((a, i) => a + Number(i.raw || 0), 0))}` : () => '',
+            },
+          },
+        },
+        scales: horizontal ? { x: valueAxis, y: catAxis } : { x: catAxis, y: valueAxis },
+      };
+    }
+
+    // stacked segments: 2px surface gap at the far edge, 3px rounded data-end on the outermost segment only
+    const stackStyle = horizontal => ({
+      borderColor: T('--card'),
+      borderWidth: horizontal ? { top: 0, bottom: 0, left: 0, right: 2 } : { top: 2, bottom: 0, left: 0, right: 0 },
+      borderRadius: 3, borderSkipped: 'start',
+      maxBarThickness: horizontal ? 18 : 26,
+    });
+    const singleStyle = { borderRadius: 3, borderSkipped: 'start', maxBarThickness: 18 };
 
     let DATA = null;
     let charts = {};
     let drugMetric = 'cases';
     let slFiltered = [];
     let slPage = 1;
+    let currentTab = 'year';
     const SL_PAGE_SIZE = 40;
 
     function destroyChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
 
     function renderYearTab() {
+      applyChartTheme();
       const inc26 = document.getElementById('chk-2026').checked;
       const agRows = DATA.year_agency.filter(r => r.year >= 2016 && (inc26 || r.year <= 2025));
-      const agPalette = { Customs: '#0f4c5c', Navy: '#0284c7', Joint: '#6366f1', PNB: '#059669', STF: '#d97706', Police: '#e11d48', 'Coast Guard': '#06b6d4', Other: '#94a3b8', Unknown: '#cbd5e1' };
       destroyChart('year-agency');
       charts['year-agency'] = new Chart(document.getElementById('c-year-agency'), {
         type: 'bar',
         data: {
           labels: agRows.map(r => r.year),
-          datasets: Object.keys(agPalette).map(k => ({
-            label: k, data: agRows.map(r => r[k] || 0), backgroundColor: agPalette[k], borderRadius: 2
-          }))
+          datasets: Object.keys(AGENCY_SLOTS).map(k => ({
+            label: k, data: agRows.map(r => r[k] || 0), backgroundColor: T(AGENCY_SLOTS[k]), ...stackStyle(false),
+          })).filter(ds => ds.data.some(v => v > 0)),
         },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom', labels: { boxWidth: 11, padding: 14 } } },
-          scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, grid: { color: '#f1f5f9' }, title: { display: true, text: 'OSINT Cases' } } }
-        }
+        options: baseOpts({ stacked: true, legend: true, valueTitle: 'OSINT cases' }),
       });
 
       const dRows = DATA.year_drug.filter(r => r.year >= 2016 && (inc26 || r.year <= 2025));
-      const dPalette = {
-        'Cannabis (herbal)': '#059669',
-        'Heroin': '#e11d48',
-        'Methamphetamine/ATS': '#d97706',
-        'Mixed heroin/ice': '#6366f1',
-        'Cocaine': '#0284c7',
-        'Hashish': '#0f4c5c',
-        'MDMA/ecstasy': '#ec4899',
-        'Other/unspecified': '#94a3b8',
-      };
       destroyChart('year-drug');
       charts['year-drug'] = new Chart(document.getElementById('c-year-drug'), {
         type: 'bar',
         data: {
           labels: dRows.map(r => r.year),
-          datasets: Object.keys(dPalette).map(k => ({
-            label: k, data: dRows.map(r => r[k] || 0), backgroundColor: dPalette[k], borderRadius: 2
-          }))
+          // the small "Other opioids" series folds into Other so the stack stays within the validated 7 hues
+          datasets: Object.keys(DRUG_SLOTS).map(k => ({
+            label: k === 'Other/unspecified' ? 'Other (incl. other opioids)' : k,
+            data: dRows.map(r => (r[k] || 0) + (k === 'Other/unspecified' ? (r['Other opioids'] || 0) : 0)),
+            backgroundColor: T(DRUG_SLOTS[k]), ...stackStyle(false),
+          })).filter(ds => ds.data.some(v => v > 0)),
         },
-        options: {
-          responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom', labels: { boxWidth: 11, padding: 14 } } },
-          scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, grid: { color: '#f1f5f9' }, title: { display: true, text: 'OSINT Cases' } } }
-        }
+        options: baseOpts({ stacked: true, legend: true, valueTitle: 'OSINT cases' }),
       });
     }
 
     function renderDrugTab() {
+      applyChartTheme();
       const rows = DATA.drug_summary;
       const isCases = drugMetric === 'cases';
       const sorted = [...rows].sort((a, b) => (isCases ? b.cases - a.cases : b.kg - a.kg));
@@ -364,21 +426,17 @@
         data: {
           labels: sorted.map(r => r.drug),
           datasets: [{
-            label: isCases ? 'OSINT Cases' : 'Total Seized Weight (kg)',
+            label: isCases ? 'OSINT cases' : 'Seized weight',
             data: sorted.map(r => isCases ? r.cases : r.kg),
-            backgroundColor: isCases ? '#0f4c5c' : '#d97706',
-            borderRadius: 5,
-          }]
+            backgroundColor: sorted.map(r => T(slotOf(DRUG_SLOTS, r.drug))),
+            ...singleStyle,
+          }],
         },
-        options: {
-          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: { x: { beginAtZero: true, grid: { color: '#f1f5f9' }, title: { display: true, text: isCases ? 'Public OSINT Cases' : 'Kilograms' } }, y: { grid: { display: false } } }
-        }
+        options: baseOpts({ horizontal: true, valueTitle: isCases ? 'Public OSINT cases' : 'Kilograms', fmtVal: isCases ? v => fmt(v, 0) : v => fmt(v, 1) + ' kg' }),
       });
 
       document.getElementById('tb-drug').innerHTML = rows.map(r => `<tr>
-        <td><strong>${esc(r.drug)}</strong></td>
+        <td>${swatch(slotOf(DRUG_SLOTS, r.drug))}<strong>${esc(r.drug)}</strong></td>
         <td class="num">${fmt(r.cases, 0)}</td>
         <td class="num">${fmt(r.kg, 1)}</td>
         <td class="num">${fmt(r.median_kg, 2)}</td>
@@ -386,19 +444,16 @@
     }
 
     function renderAgencyTab() {
+      applyChartTheme();
       const byCases = [...DATA.agency_summary].sort((a, b) => b.cases - a.cases);
       destroyChart('agency-cases');
       charts['agency-cases'] = new Chart(document.getElementById('c-agency-cases'), {
         type: 'bar',
         data: {
           labels: byCases.map(r => r.agency),
-          datasets: [{ label: 'Cases', data: byCases.map(r => r.cases), backgroundColor: '#0f4c5c', borderRadius: 5 }]
+          datasets: [{ label: 'Cases', data: byCases.map(r => r.cases), backgroundColor: byCases.map(r => T(slotOf(AGENCY_SLOTS, r.agency))), ...singleStyle }],
         },
-        options: {
-          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: { x: { beginAtZero: true, grid: { color: '#f1f5f9' } }, y: { grid: { display: false } } }
-        }
+        options: baseOpts({ horizontal: true, valueTitle: 'OSINT cases' }),
       });
 
       const byKg = [...DATA.agency_summary].sort((a, b) => b.kg - a.kg);
@@ -407,17 +462,13 @@
         type: 'bar',
         data: {
           labels: byKg.map(r => r.agency),
-          datasets: [{ label: 'Weight (kg)', data: byKg.map(r => r.kg), backgroundColor: '#d97706', borderRadius: 5 }]
+          datasets: [{ label: 'Seized weight', data: byKg.map(r => r.kg), backgroundColor: byKg.map(r => T(slotOf(AGENCY_SLOTS, r.agency))), ...singleStyle }],
         },
-        options: {
-          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: { x: { beginAtZero: true, grid: { color: '#f1f5f9' } }, y: { grid: { display: false } } }
-        }
+        options: baseOpts({ horizontal: true, valueTitle: 'Kilograms', fmtVal: v => fmt(v, 1) + ' kg' }),
       });
 
       document.getElementById('tb-agency').innerHTML = byCases.map(r => `<tr>
-        <td><strong>${esc(r.agency)}</strong></td>
+        <td>${swatch(slotOf(AGENCY_SLOTS, r.agency))}<strong>${esc(r.agency)}</strong></td>
         <td class="num">${fmt(r.cases, 0)}</td>
         <td class="num">${fmt(r.kg, 1)}</td>
         <td class="num">${fmt(r.median_kg, 2)}</td>
@@ -429,24 +480,18 @@
     }
 
     function renderForeignTab() {
+      applyChartTheme();
       const top = DATA.foreign_by_country.slice(0, 12);
       destroyChart('foreign');
       charts.foreign = new Chart(document.getElementById('c-foreign'), {
         type: 'bar',
         data: {
           labels: top.map(r => r.country),
-          datasets: [
-            { label: 'Inbound to Sri Lanka', data: top.map(r => r.inbound), backgroundColor: '#0f4c5c' },
-            { label: 'Outbound from Sri Lanka', data: top.map(r => r.outbound), backgroundColor: '#d97706' },
-            { label: 'Transit via Sri Lanka', data: top.map(r => r.transit), backgroundColor: '#6366f1' },
-            { label: 'Other link', data: top.map(r => r.other), backgroundColor: '#94a3b8' },
-          ]
+          datasets: Object.entries(ROLE_SLOTS).map(([k, [label, slot]]) => ({
+            label, data: top.map(r => r[k] || 0), backgroundColor: T(slot), ...stackStyle(true),
+          })),
         },
-        options: {
-          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-          plugins: { legend: { position: 'bottom' } },
-          scales: { x: { stacked: true, beginAtZero: true, grid: { color: '#f1f5f9' } }, y: { stacked: true, grid: { display: false } } }
-        }
+        options: baseOpts({ horizontal: true, stacked: true, legend: true, valueTitle: 'Foreign OSINT cases' }),
       });
       renderForeignTable();
     }
@@ -461,15 +506,15 @@
       document.getElementById('tb-foreign').innerHTML = rows.map(r => {
         const link = r.url && r.url.startsWith('http') ? `<a class="ext-link" href="${esc(r.url)}" target="_blank" rel="noopener">Article ↗</a>` : '—';
         return `<tr>
-          <td class="mono" style="white-space:nowrap;font-size:12px;color:var(--slate-500);">${esc(r.date || r.year)}</td>
+          <td class="mono" style="white-space:nowrap;font-size:12px;color:var(--muted-fg);">${esc(r.date || r.year)}</td>
           <td><strong>${esc(r.country)}</strong></td>
           <td><span class="pill pill-accent">${esc(r.role)}</span></td>
-          <td>${esc(r.drug)}</td>
+          <td>${swatch(slotOf(DRUG_SLOTS, r.drug))}${esc(r.drug)}</td>
           <td class="num">${r.kg != null ? fmt(r.kg, 2) : '—'}</td>
           <td>${esc(r.agency)}</td>
           <td style="white-space:nowrap;">${link}</td>
         </tr>`;
-      }).join('') || '<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--slate-500);">No matching records.</td></tr>';
+      }).join('') || '<tr><td colspan="7" style="text-align:center;padding:32px;color:var(--muted-fg);">No matching records.</td></tr>';
     }
 
     function applyCaseFilters() {
@@ -501,8 +546,8 @@
       document.getElementById('tb-cases').innerHTML = slice.map(r => {
         const link = r.url && r.url.startsWith('http') ? `<a class="ext-link" href="${esc(r.url)}" target="_blank" rel="noopener">Article ↗</a>` : '—';
         return `<tr>
-          <td class="mono" style="white-space:nowrap;font-size:12px;color:var(--slate-500);">${esc(r.date || r.year)}</td>
-          <td><strong>${esc(r.drug)}</strong></td>
+          <td class="mono" style="white-space:nowrap;font-size:12px;color:var(--muted-fg);">${esc(r.date || r.year)}</td>
+          <td>${swatch(slotOf(DRUG_SLOTS, r.drug))}<strong>${esc(r.drug)}</strong></td>
           <td class="num" style="font-weight:600;">${r.kg != null ? fmt(r.kg, 2) : '—'}</td>
           <td><span class="pill">${esc(r.agency)}</span></td>
           <td>${esc(r.location_type || '—')}</td>
@@ -510,7 +555,7 @@
           <td>${esc(r.direction || '—')}</td>
           <td style="white-space:nowrap;">${link}</td>
         </tr>`;
-      }).join('') || '<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--slate-500);">No matching records.</td></tr>';
+      }).join('') || '<tr><td colspan="8" style="text-align:center;padding:32px;color:var(--muted-fg);">No matching records.</td></tr>';
 
       document.getElementById('sl-pager-info').textContent = `Showing ${slFiltered.length ? start + 1 : 0}–${Math.min(start + SL_PAGE_SIZE, slFiltered.length)} of ${slFiltered.length.toLocaleString()} public OSINT cases`;
       document.getElementById('sl-page-num').textContent = `Page ${slPage} of ${totalPages}`;
@@ -523,6 +568,7 @@
         document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
         const t = btn.dataset.tab;
+        currentTab = t;
         ['year', 'drug', 'agency', 'foreign', 'cases'].forEach(p => {
           document.getElementById(`panel-${p}`).style.display = (p === t) ? 'block' : 'none';
         });
@@ -599,6 +645,14 @@
         slFiltered = d.domestic_cases;
         renderYearTab();
       });
+
+    RDIPP.onTheme(() => {
+      if (!DATA) return;
+      if (currentTab === 'year') renderYearTab();
+      if (currentTab === 'drug') renderDrugTab();
+      if (currentTab === 'agency') renderAgencyTab();
+      if (currentTab === 'foreign') renderForeignTab();
+    });
   </script>
 </body>
 </html>

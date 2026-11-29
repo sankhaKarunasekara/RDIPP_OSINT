@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>RDIPP OSINT Portal — Source Register &amp; Interactive Visualisations</title>
   <link rel="stylesheet" href="./assets/style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
+  <script src="./assets/rdipp.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -210,7 +211,7 @@
             </tr>
           </thead>
           <tbody id="tbody">
-            <tr><td colspan="9" style="text-align:center;padding:32px;color:var(--slate-500);">Loading 1,677 OSINT sources…</td></tr>
+            <tr><td colspan="9" style="text-align:center;padding:32px;color:var(--muted-fg);">Loading 1,677 OSINT sources…</td></tr>
           </tbody>
         </table>
       </div>
@@ -219,7 +220,7 @@
         <div id="pager-info">—</div>
         <div class="pager-btns">
           <button class="btn btn-sm" id="btn-prev">← Previous</button>
-          <span id="page-num" style="font-weight:600;color:var(--slate-700);">Page 1</span>
+          <span id="page-num" style="font-weight:600;color:var(--fg-2);">Page 1</span>
           <button class="btn btn-sm" id="btn-next">Next →</button>
         </div>
       </div>
@@ -274,21 +275,6 @@
     };
     const normGeo = c => NAME_ALIASES[c] || c;
 
-    function colorForSrc(n) {
-      if (!n) return '#e2e8f0';
-      if (n < 5) return '#cffafe';
-      if (n < 10) return '#67e8f9';
-      if (n < 20) return '#06b6d4';
-      if (n < 40) return '#0e7490';
-      return '#0f4c5c';
-    }
-
-    function renderLegend() {
-      const bins = [['None', '#e2e8f0'], ['1–4', '#cffafe'], ['5–9', '#67e8f9'], ['10–19', '#06b6d4'], ['20–39', '#0e7490'], ['40+', '#0f4c5c']];
-      document.getElementById('source-legend').innerHTML = '<strong>Sources per country:</strong>' +
-        bins.map(([l, c]) => `<span class="legend-item"><span class="legend-swatch" style="background:${c};"></span>${l}</span>`).join('');
-    }
-
     function drawMap(countryCounts) {
       if (!worldGeo) return;
       const geoCounts = {}, geoToDs = {};
@@ -298,40 +284,24 @@
         if (!geoToDs[g]) geoToDs[g] = c;
       }
       const selected = document.getElementById('f-country').value;
-      const selectedGeo = selected ? normGeo(selected) : '';
-
-      const svg = d3.select('#source-map');
-      svg.selectAll('*').remove();
-      const proj = d3.geoNaturalEarth1().fitExtent([[12, 12], [948, 408]], worldGeo);
-      const path = d3.geoPath(proj);
-      const tip = document.getElementById('tooltip');
-
-      svg.append('g')
-        .selectAll('path')
-        .data(worldGeo.features)
-        .join('path')
-        .attr('d', path)
-        .attr('fill', d => colorForSrc(geoCounts[d.properties.name] || 0))
-        .attr('stroke', d => d.properties.name === selectedGeo ? '#be123c' : '#ffffff')
-        .attr('stroke-width', d => d.properties.name === selectedGeo ? 1.8 : 0.5)
-        .style('cursor', d => (geoCounts[d.properties.name] || 0) ? 'pointer' : 'default')
-        .on('mousemove', (ev, d) => {
-          const name = d.properties.name;
-          const cnt = geoCounts[name] || 0;
-          tip.style.display = 'block';
-          tip.style.left = (ev.clientX + 14) + 'px';
-          tip.style.top = (ev.clientY - 30) + 'px';
-          tip.innerHTML = `<strong>${esc(name)}</strong> · ${cnt.toLocaleString()} source${cnt === 1 ? '' : 's'}`;
-        })
-        .on('mouseleave', () => { tip.style.display = 'none'; })
-        .on('click', (ev, d) => {
-          const ds = geoToDs[d.properties.name];
+      RDIPP.choropleth({
+        svg: document.getElementById('source-map'),
+        geo: worldGeo,
+        counts: geoCounts,
+        thresholds: [1, 5, 10, 20, 40],
+        selected: selected ? normGeo(selected) : '',
+        unit: ['source', 'sources'],
+        legendEl: document.getElementById('source-legend'),
+        legendTitle: 'Sources per country',
+        onClick: geoName => {
+          const ds = geoToDs[geoName];
           if (!ds) return;
           const sel = document.getElementById('f-country');
           sel.value = (sel.value === ds) ? '' : ds;
           clearChips();
           applyFilters();
-        });
+        },
+      });
     }
 
     function statusBadge(st) {
@@ -344,16 +314,8 @@
       return `<span class="${cls}">${esc(s)}</span>`;
     }
 
-    function renderBars(elId, counts, color) {
-      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-      const max = entries.length ? entries[0][1] : 1;
-      document.getElementById(elId).innerHTML = entries.map(([k, v]) => `
-        <div class="bar-row">
-          <div class="bar-label" title="${esc(k)}">${esc(k)}</div>
-          <div class="bar-track"><div class="bar-fill" style="width:${(v / max * 100).toFixed(1)}%;background:${color};"></div></div>
-          <div class="num" style="font-weight:700;color:var(--slate-900);">${v.toLocaleString()}</div>
-        </div>
-      `).join('');
+    function renderBars(elId, counts) {
+      RDIPP.bars(document.getElementById(elId), counts);
     }
 
     function clearChips() {
@@ -410,8 +372,8 @@
       document.getElementById('k-blocked').textContent = restricted.toLocaleString();
 
       drawMap(byCountry);
-      renderBars('chart-type', byType, '#0f4c5c');
-      renderBars('chart-status', byStatus, '#475569');
+      renderBars('chart-type', byType);
+      renderBars('chart-status', byStatus);
       renderTable();
     }
 
@@ -423,15 +385,15 @@
 
       const tbody = document.getElementById('tbody');
       if (!slice.length) {
-        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:32px;color:var(--slate-500);">No matching sources found. Try clearing filters.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:32px;color:var(--muted-fg);">No matching sources found. Try clearing filters.</td></tr>';
       } else {
         tbody.innerHTML = slice.map(r => {
           const href = r[9] && String(r[9]).startsWith('http') ? r[9] : (r[8] ? `https://${r[8]}` : '');
           const link = href ? `<a class="ext-link" href="${esc(href)}" target="_blank" rel="noopener">Visit ↗</a>` : '—';
           return `<tr>
-            <td class="mono" style="font-size:12px;color:var(--slate-500);">${esc(r[0])}</td>
-            <td><strong>${esc(r[2])}</strong> <span style="color:var(--slate-400);font-size:11px;">${esc(r[1])}</span></td>
-            <td><strong>${esc(r[4])}</strong><div style="font-size:12px;color:var(--slate-500);">${esc(r[8])}</div></td>
+            <td class="mono" style="font-size:12px;color:var(--muted-fg);">${esc(r[0])}</td>
+            <td><strong>${esc(r[2])}</strong> <span style="color:var(--muted-fg);font-size:11px;">${esc(r[1])}</span></td>
+            <td><strong>${esc(r[4])}</strong><div style="font-size:12px;color:var(--muted-fg);">${esc(r[8])}</div></td>
             <td>${esc(r[6])}</td>
             <td>${esc(r[7])}</td>
             <td>${statusBadge(r[10])}</td>
@@ -458,11 +420,9 @@
       a.click();
     }
 
-    renderLegend();
-
     Promise.all([
       fetch('./data/sources_1677.json').then(r => r.json()),
-      fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json').then(r => r.json()).catch(() => null),
+      fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json').then(r => r.json()).catch(() => null),
     ]).then(([data, topo]) => {
       allRows = data.rows;
       if (topo) worldGeo = topojson.feature(topo, topo.objects.countries);
@@ -480,6 +440,8 @@
       filtered = allRows;
       renderAll();
     });
+
+    RDIPP.onTheme(() => { if (allRows.length) renderAll(); });
 
     document.querySelectorAll('#quick-chips .chip').forEach(btn => {
       btn.addEventListener('click', () => {
